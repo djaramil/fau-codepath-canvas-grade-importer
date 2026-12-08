@@ -135,7 +135,7 @@ def main() -> None:
             choose_file(page, file_path)
 
             print("The file is selected in Canvas but has not been imported yet.")
-            if input(f'Type "{CONFIRMATION}" to perform the Canvas import: ') != CONFIRMATION:
+            if input("Press Enter to perform the Canvas import (anything else cancels): ").strip():
                 print("Upload cancelled before the final Canvas action.")
                 return
 

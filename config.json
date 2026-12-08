@@ -13,7 +13,20 @@
             "Proj 1 (2819783)": "ASN - 1 Points",
             "Proj 2 (2819784)": "ASN - 2 Points",
             "Proj 3 (2819781)": "ASN - 3 Points",
-            "Proj 4 (2819785)": "ASN - 4 Points"
+            "Proj 4 (2819785)": "ASN - 4 Points",
+            "Proj 5 (2819786)": "ASN - 5 Points",
+      "Proj 6 (2819787)": "ASN - 6 Points",
+      "Unit 7 (2819789)": "GM - 7 Score",
+      "Unit 8 (2819790)": "GM - 8 Score"
         }
+    },
+    "GradingWindows": {
+        "Proj 4 (2819785)": "2026-11-08",
+        "Proj 5 (2819786)": "2026-11-22",
+        "Proj 6 (2819787)": "2026-12-06",
+      "Unit 7 (2819789)": "2026-12-06",
+      "Unit 8 (2819790)": "2026-12-13",
+      "Unit 9 (2819791)": "2026-12-13",
+      "Unit 10 - Final Project (2819792)": "2026-12-13"
     }
 }

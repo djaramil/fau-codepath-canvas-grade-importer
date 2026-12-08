@@ -5,7 +5,41 @@ import re
 from datetime import datetime
 from io import StringIO
 
-def build_email_templates(project_name):
+def ordinal_date(d):
+    """2026-11-15 -> 'November 15th'"""
+    day = d.day
+    suffix = "th" if 11 <= day <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+    return f"{d.strftime('%B')} {day}{suffix}"
+
+
+def build_email_templates(project_name, window_closes=None):
+    if window_closes:
+        closes_text = f"closes on {ordinal_date(window_closes)} @ 11:59pm"
+        incomplete_window_line = (
+            f"Resubmissions are allowed only within the grading window. "
+            f"The {project_name} grading window {closes_text}. "
+            f"Updates on GitHub, the README, or the video are not regraded "
+            f"unless you resubmit through the Codepath portal."
+        )
+        missing_window_line = (
+            f"The {project_name} grading window {closes_text}, so you can still "
+            f"submit {project_name} through the Codepath portal before then. "
+            f"Updates on GitHub, the README, or the video are not regraded "
+            f"unless you submit through the Codepath portal."
+        )
+    else:
+        incomplete_window_line = (
+            f"Resubmissions are allowed only within the grading window. "
+            f"The {project_name} grading window has closed. "
+            f"Updates on GitHub, the README, or the video are not regraded "
+            f"unless you resubmit through the Codepath portal."
+        )
+        missing_window_line = (
+            f"The {project_name} grading window has closed, so you cannot "
+            f"submit or resubmit {project_name} now. Updates on GitHub, the "
+            f"README, or the video are not regraded after the deadline."
+        )
+
     incomplete_template = f"""Subject: ACTION REQUIRED: {project_name} — incomplete submission (0)
 
 You received a 0 on {project_name} because your Codepath submission was graded as incomplete. That is not the same as missing — it was submitted, but it did not follow the assignment instructions, so it was not scored.
@@ -19,7 +53,7 @@ Typical reasons a submission is marked incomplete / 0:
 - Missing README, missing animated GIF, and/or tasks completed not marked in the README
 Full grading process (when we grade, resubmits, what gets a 0):
 https://canvas.fau.edu/courses/202165/files/48437643?module_item_id=6817598
-Resubmissions are allowed only within the grading window. The {project_name} grading window has closed. Updates on GitHub, the README, or the video are not regraded unless you resubmit through the Codepath portal.
+{incomplete_window_line}
 I do not accept work after the deadline. If anything in the grading report is unclear, ask on the Codepath Discord channel now — don't wait."""
 
     missing_zero_template = f"""Subject: ACTION REQUIRED: {project_name} — 0 (no submission recorded)
@@ -27,7 +61,7 @@ I do not accept work after the deadline. If anything in the grading report is un
 You received a 0 on {project_name} because no {project_name} submission was recorded in the Codepath portal.
 You should have already received an email to your FAU account with a link to the grading report. That report is the source of truth for your submission. Read it.
 
-The {project_name} grading window has closed, so you cannot submit or resubmit {project_name} now. Updates on GitHub, the README, or the video are not regraded after the deadline.
+{missing_window_line}
 
 If you believe you submitted {project_name} before the deadline, ask on the Codepath Discord channel immediately and include evidence of the submission. I do not accept work after the deadline."""
     return incomplete_template, missing_zero_template
@@ -74,7 +108,9 @@ def parse_csv(file_path, config):
         student_name = row.get('Full Name', '')
         # Skip students who have dropped
         certificate_status = row.get('CodePath Certificate Status', '').strip()
-        if student_name and student_name != '#N/A' and certificate_status != 'Dropped':
+        if student_name and student_name != '#N/A' and certificate_status != 'Dropped' and student_name not in data:
+            # Keep the first row per student; later rows may be stale duplicates
+            # (matches 2-codepath-canvas-updater.py which takes the first row).
             data[student_name] = row
     return data
 
@@ -283,8 +319,14 @@ def main():
         for student, assignments in missing_assignments.items()
         if last_assignment in assignments
     }
+    window_close = None
+    window_close_raw = config.get("GradingWindows", {}).get(last_assignment)
+    if window_close_raw:
+        close_date = datetime.strptime(window_close_raw, "%Y-%m-%d").date()
+        if close_date >= datetime.now().date():
+            window_close = close_date
     incomplete_email_template, missing_zero_email_template = build_email_templates(
-        last_project_name
+        last_project_name, window_close
     )
     incomplete_table = build_issue_table(
         last_incomplete_assignments,

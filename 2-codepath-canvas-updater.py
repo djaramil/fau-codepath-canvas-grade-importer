@@ -141,6 +141,15 @@ def main():
         # Determine last assignment column from CodePath mapping order
         assignment_cols_order = list(column_mapping["Assignments"].values())
         last_assignment_codepath_col = assignment_cols_order[-1] if assignment_cols_order else None
+        assignment_names_order = list(column_mapping["Assignments"].keys())
+        last_project_label = (
+            assignment_names_order[-1] if assignment_names_order else "the last project"
+        )
+        # Derive the matching Status column (e.g., "ASN - 6 Points" -> "ASN - 6 Status")
+        last_assignment_status_col = None
+        if last_assignment_codepath_col:
+            last_assignment_status_col = last_assignment_codepath_col.replace(
+                " Points", " Status").replace(" Score", " Status")
 
         # print("\nProcessing CodePath students:")
         # Process CodePath students
@@ -196,7 +205,8 @@ def main():
                                 last_val = row.get(last_assignment_codepath_col, "")
                                 score = parse_numeric_score(last_val)
                                 if score is not None and score == 0.0:
-                                    zero_last_project.append((email, student_name))
+                                    zero_status = row.get(last_assignment_status_col, "").strip() if last_assignment_status_col else ""
+                                    zero_last_project.append((email, student_name, zero_status))
 
                             updated_data.append(updated_row)
                             processed_emails.add(email)
@@ -224,15 +234,19 @@ def main():
         print(f"Temporary file {temp_codepath_csv_filename} has been removed.")
         
         # Print the list of students with 0 on the last project
-        print("\nStudents with 0 on the last project:")
+        status_legend = {"I": "incomplete", "M": "missing"}
+        def zero_entry(name, email, s):
+            return f"  - {name} ({email}) [{s} - {status_legend.get(s, s)}]" if s else f"  - {name} ({email})"
+
+        print(f"\nStudents with 0 on {last_project_label}:")
         if zero_last_project:
-            for email, name in zero_last_project:
-                print(f"  - {name} ({email})")
-            print(f"Total students with 0 on the last project: {len(zero_last_project)}")
-            
+            for email, name, s in zero_last_project:
+                print(zero_entry(name, email, s))
+            print(f"Total students with 0 on {last_project_label}: {len(zero_last_project)}")
+
             # Print email lists in different formats
-            email_list_comma = ", ".join([email for email, name in zero_last_project])
-            email_list_semicolon = "; ".join([email for email, name in zero_last_project])
+            email_list_comma = ", ".join([email for email, name, s in zero_last_project])
+            email_list_semicolon = "; ".join([email for email, name, s in zero_last_project])
             
             print("\nEmail list for students with 0 (semicolon-separated for Outlook):")
             print(email_list_semicolon)
@@ -258,19 +272,19 @@ def main():
             else:
                 out_file.write("No missing students\n\n")
             
-            out_file.write("Students with 0 on the last project:\n")
+            out_file.write(f"Students with 0 on {last_project_label}:\n")
             if zero_last_project:
-                for email, name in zero_last_project:
-                    out_file.write(f"  - {name} ({email})\n")
-                out_file.write(f"Total students with 0 on the last project: {len(zero_last_project)}\n\n")
-                
+                for email, name, s in zero_last_project:
+                    out_file.write(zero_entry(name, email, s) + "\n")
+                out_file.write(f"Total students with 0 on {last_project_label}: {len(zero_last_project)}\n\n")
+
                 # Add email lists in both formats
                 out_file.write("Email list for students with 0 (semicolon-separated for Outlook):\n")
-                email_list_semicolon = "; ".join([email for email, name in zero_last_project])
+                email_list_semicolon = "; ".join([email for email, name, s in zero_last_project])
                 out_file.write(email_list_semicolon + "\n\n")
-                
+
                 out_file.write("Email list (comma-separated):\n")
-                email_list_comma = ", ".join([email for email, name in zero_last_project])
+                email_list_comma = ", ".join([email for email, name, s in zero_last_project])
                 out_file.write(email_list_comma + "\n")
             else:
                 out_file.write("  None\n")
